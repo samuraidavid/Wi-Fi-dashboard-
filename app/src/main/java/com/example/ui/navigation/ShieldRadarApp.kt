@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
@@ -73,6 +74,7 @@ import com.example.ui.screens.RadarTopologyScreen
 import com.example.ui.screens.RouterIntegrationScreen
 import com.example.ui.screens.ScanHistoryScreen
 import com.example.ui.screens.ScannerScreen
+import com.example.ui.screens.SecurityIntelScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.theme.NeonCyan
@@ -93,6 +95,7 @@ fun ShieldRadarApp(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val bannerMessage by viewModel.statusBanner.collectAsStateWithLifecycle()
     val importPreview by viewModel.importPreview.collectAsStateWithLifecycle()
+    val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -137,6 +140,7 @@ fun ShieldRadarApp(
         currentRoute == Routes.SETTINGS -> "Settings"
         currentRoute == Routes.PERMISSIONS -> "Permissions Guide"
         currentRoute == Routes.ABOUT -> "About & Privacy"
+        currentRoute == Routes.SECURITY_INTEL -> "Security Intel"
         else -> "Shield Radar"
     }
 
@@ -194,6 +198,14 @@ fun ShieldRadarApp(
                                     expanded = menuExpanded,
                                     onDismissRequest = { menuExpanded = false }
                                 ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Security Intel") },
+                                        leadingIcon = { Icon(Icons.Outlined.Shield, null) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            navController.navigate(Routes.SECURITY_INTEL)
+                                        }
+                                    )
                                     DropdownMenuItem(
                                         text = { Text("Scan History") },
                                         leadingIcon = { Icon(Icons.Outlined.History, null) },
@@ -363,6 +375,7 @@ fun ShieldRadarApp(
                                 onNavigateToPermissions = { navController.navigate(Routes.PERMISSIONS) },
                                 onNavigateToSettings = { navController.navigate(Routes.SETTINGS) },
                                 onNavigateToAbout = { navController.navigate(Routes.ABOUT) },
+                                onNavigateToIntel = { navController.navigate(Routes.SECURITY_INTEL) },
                                 onRequestPermissions = {
                                     permissionLauncher.launch(PermissionHelper.requiredRuntimePermissionArray())
                                 }
@@ -420,7 +433,8 @@ fun ShieldRadarApp(
                                 onToggleTrusted = { trusted -> viewModel.setDeviceTrusted(deviceId, trusted) },
                                 onRename = { newName -> viewModel.renameDevice(deviceId, newName) },
                                 onSaveNotes = { notes -> viewModel.updateDeviceNotes(deviceId, notes) },
-                                onRemove = { viewModel.removeDevice(deviceId) }
+                                onRemove = { viewModel.removeDevice(deviceId) },
+                                gatewayIp = uiState.network.gatewayIp
                             )
                         }
 
@@ -473,6 +487,20 @@ fun ShieldRadarApp(
 
                         composable(Routes.ABOUT) {
                             AboutPrivacyScreen(
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(Routes.SECURITY_INTEL) {
+                            SecurityIntelScreen(
+                                uiState = uiState,
+                                telemetry = telemetry,
+                                onSampleTelemetry = viewModel::sampleTelemetryOnce,
+                                onLockBaseline = viewModel::lockTrustedBaseline,
+                                onClearBaseline = viewModel::clearTrustedBaseline,
+                                onBuildJsonExport = viewModel::buildAuditJson,
+                                onBuildCsvExport = viewModel::buildAuditCsv,
+                                onShowMessage = viewModel::showMessage,
                                 onBack = { navController.popBackStack() }
                             )
                         }

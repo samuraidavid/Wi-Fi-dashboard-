@@ -19,11 +19,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +39,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.network.OuiVendorLookup
+import com.example.ui.components.ConfidenceBadge
 import com.example.ui.components.NetworkTopologyCanvas
 import com.example.ui.components.NocCard
 import com.example.ui.components.NoticeBanner
@@ -58,6 +62,10 @@ fun RadarTopologyScreen(
     modifier: Modifier = Modifier
 ) {
     var showOffline by remember { mutableStateOf(true) }
+    var selectedDeviceId by remember { mutableStateOf<Long?>(null) }
+    val selectedDevice = remember(uiState.devices, selectedDeviceId) {
+        uiState.devices.firstOrNull { it.id == selectedDeviceId }
+    }
     val rtt = uiState.wifiRttStatus
 
     LazyColumn(
@@ -80,7 +88,7 @@ fun RadarTopologyScreen(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Tap any node to open its details. Node placement reflects logical trust state only — never physical direction, distance, or room.",
+                            text = "Tap any node to inspect its HUD preview or open full details. Placement reflects logical trust state only — never physical direction, distance, or room.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -105,7 +113,8 @@ fun RadarTopologyScreen(
                         gatewayIp = uiState.network.gatewayIp,
                         isScanning = uiState.scanProgress.isRunning,
                         showOffline = showOffline,
-                        onDeviceTap = onDeviceTap
+                        selectedDeviceId = selectedDeviceId,
+                        onDeviceTap = { id -> selectedDeviceId = id }
                     )
                 }
 
@@ -126,6 +135,58 @@ fun RadarTopologyScreen(
                         label = { Text("Offline") },
                         modifier = Modifier.testTag("radar_toggle_offline_chip")
                     )
+                }
+            }
+        }
+
+        // Selected Node HUD Preview Card
+        if (selectedDevice != null) {
+            item {
+                val vendor = remember(selectedDevice.macAddress) {
+                    OuiVendorLookup.lookup(selectedDevice.macAddress)
+                }
+                NocCard(borderColor = NeonCyan.copy(alpha = 0.55f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(selectedDevice.displayName, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "${selectedDevice.ipAddress} · MAC: ${selectedDevice.macAddress ?: "Unknown"}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        ConfidenceBadge(selectedDevice.parsedConfidence)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    TelemetryRow(
+                        "Vendor / MAC Type",
+                        when {
+                            vendor.isLocallyAdministered -> "Randomized (Private)"
+                            vendor.vendorName != null -> vendor.vendorName
+                            else -> "Unknown"
+                        },
+                        monospace = false
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { selectedDeviceId = null }) {
+                            Text("Clear")
+                        }
+                        Button(
+                            onClick = { onDeviceTap(selectedDevice.id) },
+                            modifier = Modifier.testTag("radar_open_selected_details_btn")
+                        ) {
+                            Text("Open Details")
+                        }
+                    }
                 }
             }
         }

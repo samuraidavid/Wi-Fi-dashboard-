@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -74,6 +75,7 @@ fun DashboardScreen(
     onNavigateToPermissions: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToAbout: () -> Unit,
+    onNavigateToIntel: () -> Unit,
     onRequestPermissions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -330,6 +332,62 @@ fun DashboardScreen(
                     icon = Icons.Outlined.NotificationsActive,
                     onClick = onNavigateToAlerts
                 )
+            }
+        }
+
+        // Security Intel & Posture Shortcut Card
+        item {
+            val posture = uiState.postureReport
+            val drift = uiState.baselineDrift
+            val postureAccent = when {
+                posture.score >= 90 -> EmeraldSignal
+                posture.score >= 70 -> NeonCyan
+                posture.score >= 45 -> AmberWarning
+                else -> CoralError
+            }
+            NocCard(
+                modifier = Modifier.testTag("dashboard_intel_card"),
+                borderColor = postureAccent.copy(alpha = 0.4f),
+                onClick = onNavigateToIntel
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Outlined.Shield, null, tint = postureAccent, modifier = Modifier.size(24.dp))
+                        Column {
+                            Text("Security Intel & Telemetry", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = buildString {
+                                    append("Posture ${posture.score}/100")
+                                    append(" · ")
+                                    append(
+                                        when {
+                                            !drift.hasBaseline -> "Baseline unlocked"
+                                            drift.macChangeAlerts.isNotEmpty() -> "MAC drift alert"
+                                            drift.matchesBaseline -> "SHA-256 verified"
+                                            else -> "Baseline drift"
+                                        }
+                                    )
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    StatusPill(
+                        text = posture.ratingLabel,
+                        color = postureAccent,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        showDot = false
+                    )
+                }
             }
         }
 

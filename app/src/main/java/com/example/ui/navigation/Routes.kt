@@ -26,6 +26,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val PERMISSIONS = "permissions_guide"
     const val ABOUT = "about_privacy"
+    const val SECURITY_INTEL = "security_intel"
 
     fun deviceDetails(deviceId: Long): String = "device_details/$deviceId"
 }

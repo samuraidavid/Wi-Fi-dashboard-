@@ -33,7 +33,10 @@ data class AppPreferences(
     val notifyNetworkDisconnected: Boolean = true,
     val notifyPermissionRequired: Boolean = true,
     val notifyScanFailure: Boolean = true,
-    val routerModelName: String = "TP-Link TL-WR840N V5"
+    val routerModelName: String = "TP-Link TL-WR840N V5",
+    val baselineHash: String? = null,
+    val baselineSnapshot: String? = null,
+    val baselineLockedAtEpochMs: Long? = null
 )
 
 class SettingsRepository(private val context: Context) {
@@ -52,6 +55,9 @@ class SettingsRepository(private val context: Context) {
         val NOTIFY_PERMISSION = booleanPreferencesKey("notify_permission_required")
         val NOTIFY_SCAN_FAILURE = booleanPreferencesKey("notify_scan_failure")
         val ROUTER_MODEL = stringPreferencesKey("router_model_name")
+        val BASELINE_HASH = stringPreferencesKey("trusted_baseline_sha256")
+        val BASELINE_SNAPSHOT = stringPreferencesKey("trusted_baseline_snapshot")
+        val BASELINE_LOCKED_AT = longPreferencesKey("trusted_baseline_locked_at")
     }
 
     val preferencesFlow: Flow<AppPreferences> = context.shieldRadarDataStore.data
@@ -75,7 +81,10 @@ class SettingsRepository(private val context: Context) {
                 notifyNetworkDisconnected = prefs[Keys.NOTIFY_DISCONNECTED] ?: true,
                 notifyPermissionRequired = prefs[Keys.NOTIFY_PERMISSION] ?: true,
                 notifyScanFailure = prefs[Keys.NOTIFY_SCAN_FAILURE] ?: true,
-                routerModelName = prefs[Keys.ROUTER_MODEL] ?: "TP-Link TL-WR840N V5"
+                routerModelName = prefs[Keys.ROUTER_MODEL] ?: "TP-Link TL-WR840N V5",
+                baselineHash = prefs[Keys.BASELINE_HASH],
+                baselineSnapshot = prefs[Keys.BASELINE_SNAPSHOT],
+                baselineLockedAtEpochMs = prefs[Keys.BASELINE_LOCKED_AT]?.takeIf { it > 0L }
             )
         }
 
@@ -126,6 +135,22 @@ class SettingsRepository(private val context: Context) {
             networkDisconnected?.let { prefs[Keys.NOTIFY_DISCONNECTED] = it }
             permissionRequired?.let { prefs[Keys.NOTIFY_PERMISSION] = it }
             scanFailure?.let { prefs[Keys.NOTIFY_SCAN_FAILURE] = it }
+        }
+    }
+
+    suspend fun setTrustedBaseline(hash: String, snapshot: String, lockedAtEpochMs: Long) {
+        context.shieldRadarDataStore.edit { prefs ->
+            prefs[Keys.BASELINE_HASH] = hash
+            prefs[Keys.BASELINE_SNAPSHOT] = snapshot
+            prefs[Keys.BASELINE_LOCKED_AT] = lockedAtEpochMs
+        }
+    }
+
+    suspend fun clearTrustedBaseline() {
+        context.shieldRadarDataStore.edit { prefs ->
+            prefs.remove(Keys.BASELINE_HASH)
+            prefs.remove(Keys.BASELINE_SNAPSHOT)
+            prefs.remove(Keys.BASELINE_LOCKED_AT)
         }
     }
 

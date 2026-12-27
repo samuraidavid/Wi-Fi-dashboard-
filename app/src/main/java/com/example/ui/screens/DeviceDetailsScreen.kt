@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.local.DeviceEntity
 import com.example.data.local.DiscoveryEventEntity
+import com.example.network.OuiVendorLookup
 import com.example.ui.components.ConfidenceBadge
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.Formatters
@@ -54,6 +55,7 @@ import com.example.ui.theme.AmberWarning
 import com.example.ui.theme.CoralError
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSignal
+import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.TextSecondary
 
 @Composable
@@ -65,7 +67,8 @@ fun DeviceDetailsScreen(
     onRename: (String) -> Unit,
     onSaveNotes: (String) -> Unit,
     onRemove: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    gatewayIp: String? = null
 ) {
     BackHandler { onBack() }
 
@@ -225,6 +228,56 @@ fun DeviceDetailsScreen(
                             .testTag("details_delete_button")
                     ) {
                         Icon(Icons.Outlined.Delete, contentDescription = "Remove device", modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+
+        item {
+            val vendorInfo = remember(device.macAddress) {
+                OuiVendorLookup.lookup(device.macAddress)
+            }
+            val evidenceHints = remember(device, gatewayIp) {
+                OuiVendorLookup.inferEvidenceHints(
+                    displayName = device.displayName,
+                    ipAddress = device.ipAddress,
+                    gatewayIp = gatewayIp,
+                    macAddress = device.macAddress,
+                    methodLabel = device.parsedMethod.label,
+                    notes = device.notes
+                )
+            }
+            NocCard {
+                Text("Hardware & Evidence Fingerprint", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(6.dp))
+                TelemetryRow(
+                    "Offline OUI Vendor",
+                    when {
+                        vendorInfo.isLocallyAdministered -> "Randomized / Private MAC"
+                        vendorInfo.vendorName != null -> vendorInfo.vendorName
+                        else -> "Unknown"
+                    },
+                    valueColor = when {
+                        vendorInfo.isLocallyAdministered -> AmberWarning
+                        vendorInfo.vendorName != null -> NeonCyan
+                        else -> TextSecondary
+                    },
+                    monospace = false
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = vendorInfo.explanation,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (evidenceHints.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    evidenceHints.forEach { hint ->
+                        Text(
+                            text = "• $hint",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NeonCyan
+                        )
                     }
                 }
             }

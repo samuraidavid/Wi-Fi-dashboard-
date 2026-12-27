@@ -59,7 +59,8 @@ fun NetworkTopologyCanvas(
     isScanning: Boolean,
     showOffline: Boolean,
     onDeviceTap: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selectedDeviceId: Long? = null
 ) {
     val visibleDevices = remember(devices, showOffline) {
         if (showOffline) devices else devices.filter { it.isOnline }
@@ -150,13 +151,33 @@ fun NetworkTopologyCanvas(
         // Soft radial background atmosphere
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(NeonCyan.copy(alpha = 0.12f), PanelSlate.copy(alpha = 0.1f), Color.Transparent),
+                colors = listOf(NeonCyan.copy(alpha = 0.14f), PanelSlate.copy(alpha = 0.1f), Color.Transparent),
                 center = center,
-                radius = maxRadius * 1.15f
+                radius = maxRadius * 1.18f
             ),
-            radius = maxRadius * 1.15f,
+            radius = maxRadius * 1.18f,
             center = center
         )
+
+        // Outer decorative NOC polar tick ring (visual styling only — NOT bearing/direction)
+        val outerRing = maxRadius * 0.99f
+        drawCircle(
+            color = GridHairline.copy(alpha = 0.55f),
+            radius = outerRing,
+            center = center,
+            style = Stroke(width = 1.dp.toPx())
+        )
+        for (deg in 0 until 360 step 15) {
+            val rad = Math.toRadians(deg.toDouble())
+            val isMajor = deg % 45 == 0
+            val innerTick = outerRing - (if (isMajor) 8.dp.toPx() else 4.dp.toPx())
+            drawLine(
+                color = if (isMajor) NeonCyan.copy(alpha = 0.45f) else GridHairline,
+                start = Offset(center.x + innerTick * cos(rad).toFloat(), center.y + innerTick * sin(rad).toFloat()),
+                end = Offset(center.x + outerRing * cos(rad).toFloat(), center.y + outerRing * sin(rad).toFloat()),
+                strokeWidth = if (isMajor) 1.5.dp.toPx() else 1.dp.toPx()
+            )
+        }
 
         // Concentric logical rings (Trusted, Unknown/Online, Offline/Historical)
         val ringFractions = listOf(0.48f to "TRUSTED", 0.72f to "UNKNOWN", 0.90f to "OFFLINE")
@@ -196,8 +217,8 @@ fun NetworkTopologyCanvas(
                 brush = Brush.sweepGradient(
                     0f to Color.Transparent,
                     0.82f to Color.Transparent,
-                    0.96f to NeonCyan.copy(alpha = if (isScanning) 0.25f else 0.08f),
-                    1f to NeonCyan.copy(alpha = if (isScanning) 0.45f else 0.14f),
+                    0.96f to NeonCyan.copy(alpha = if (isScanning) 0.28f else 0.08f),
+                    1f to NeonCyan.copy(alpha = if (isScanning) 0.50f else 0.16f),
                     center = center
                 ),
                 startAngle = 0f,
@@ -207,7 +228,7 @@ fun NetworkTopologyCanvas(
                 size = androidx.compose.ui.geometry.Size(maxRadius * 2, maxRadius * 2)
             )
             drawLine(
-                color = NeonCyan.copy(alpha = if (isScanning) 0.75f else 0.25f),
+                color = NeonCyan.copy(alpha = if (isScanning) 0.80f else 0.28f),
                 start = center,
                 end = Offset(center.x + maxRadius, center.y),
                 strokeWidth = 1.5.dp.toPx()
@@ -226,13 +247,24 @@ fun NetworkTopologyCanvas(
                 layout.device.isTrusted -> EmeraldSignal
                 else -> AmberWarning
             }
+            val isSelected = layout.device.id == selectedDeviceId
             drawLine(
-                color = nodeColor.copy(alpha = if (layout.device.isOnline) 0.45f else 0.2f),
+                color = nodeColor.copy(alpha = if (isSelected) 0.85f else if (layout.device.isOnline) 0.45f else 0.2f),
                 start = center,
                 end = pos,
-                strokeWidth = 1.2.dp.toPx(),
+                strokeWidth = if (isSelected) 2.dp.toPx() else 1.2.dp.toPx(),
                 pathEffect = if (!layout.device.isOnline) dash else null
             )
+
+            // Selected HUD reticle ring
+            if (isSelected) {
+                drawCircle(
+                    color = NeonCyan,
+                    radius = 18.dp.toPx(),
+                    center = pos,
+                    style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f), 0f))
+                )
+            }
 
             // Outer halo
             drawCircle(

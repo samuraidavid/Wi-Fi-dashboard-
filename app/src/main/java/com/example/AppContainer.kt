@@ -9,6 +9,7 @@ import com.example.network.RouterIntegration
 import com.example.network.SubnetScanner
 import com.example.network.TpLinkWr840nV5Integration
 import com.example.network.WifiRttChecker
+import com.example.network.WifiTelemetryTracker
 import com.example.service.NotificationHelper
 
 class AppContainer(context: Context) {
@@ -23,6 +24,7 @@ class AppContainer(context: Context) {
     val subnetScanner: SubnetScanner = SubnetScanner(appContext)
     val routerIntegration: RouterIntegration = TpLinkWr840nV5Integration()
     val wifiRttChecker: WifiRttChecker = WifiRttChecker(appContext)
+    val wifiTelemetryTracker: WifiTelemetryTracker = WifiTelemetryTracker(appContext)
 
     val repository: ShieldRadarRepository = ShieldRadarRepository(
         dao = database.dao(),

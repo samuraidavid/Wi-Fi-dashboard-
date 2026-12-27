@@ -19,7 +19,10 @@ import com.example.data.model.ScanProgress
 import com.example.data.model.ScanTriggerType
 import com.example.data.model.WifiRttStatus
 import com.example.data.preferences.AppPreferences
+import com.example.network.AdvancedNetworkTelemetry
 import com.example.network.RouterIntegrationCapability
+import com.example.network.SecurityAuditEngine
+import com.example.network.SecurityReportExporter
 import com.example.service.NetworkMonitoringService
 import com.example.service.PermissionHelper
 import kotlinx.coroutines.CancellationException
@@ -64,7 +67,24 @@ data class ShieldRadarUiState(
     ),
     val permissions: List<PermissionStatusItem> = emptyList(),
     val lastScanError: String? = null,
-    val statusBannerMessage: String? = null
+    val statusBannerMessage: String? = null,
+    val postureReport: SecurityAuditEngine.PostureReport = SecurityAuditEngine.PostureReport(
+        score = 68,
+        ratingLabel = "INITIALIZING",
+        deductions = emptyList(),
+        positiveChecks = emptyList()
+    ),
+    val baselineDrift: SecurityAuditEngine.BaselineDrift = SecurityAuditEngine.BaselineDrift(
+        hasBaseline = false,
+        baselineHash = null,
+        currentHash = "",
+        matchesBaseline = false,
+        addedTrustedIps = emptyList(),
+        removedTrustedIps = emptyList(),
+        modifiedTrustedIps = emptyList(),
+        macChangeAlerts = emptyList(),
+        unapprovedUnknownCount = 0
+    )
 ) {
     val totalDeviceCount: Int get() = devices.size
     val knownCount: Int get() = devices.count { it.isTrusted }
@@ -89,6 +109,9 @@ class ShieldRadarViewModel(application: Application) : AndroidViewModel(applicat
 
     private val _importPreview = MutableStateFlow<DhcpImportResult?>(null)
     val importPreview: StateFlow<DhcpImportResult?> = _importPreview.asStateFlow()
+
+    private val _telemetry = MutableStateFlow<AdvancedNetworkTelemetry?>(null)
+    val telemetry: StateFlow<AdvancedNetworkTelemetry?> = _telemetry.asStateFlow()
 
     private var activeScanJob: Job? = null
 
@@ -151,6 +174,21 @@ class ShieldRadarViewModel(application: Application) : AndroidViewModel(applicat
             lastError = sys.lastError,
             missingRuntimePermissions = missingRuntime
         )
+        val drift = SecurityAuditEngine.evaluateDrift(
+            savedSnapshot = sys.prefs.baselineSnapshot,
+            savedHash = sys.prefs.baselineHash,
+            currentDevices = data.devices
+        )
+        val posture = SecurityAuditEngine.calculatePostureScore(
+            network = sys.network,
+            scanAuthorized = sys.prefs.scanAuthorized,
+            missingRuntimePermissions = missingRuntime.size,
+            devices = data.devices,
+            alerts = data.allAlerts,
+            sessions = data.scans,
+            drift = drift,
+            nowEpochMs = System.currentTimeMillis()
+        )
         ShieldRadarUiState(
             dashboardStatus = dashboardStatus,
             network = sys.network,
@@ -170,7 +208,9 @@ class ShieldRadarViewModel(application: Application) : AndroidViewModel(applicat
             wifiRttStatus = rtt,
             permissions = perms,
             lastScanError = sys.lastError,
-            statusBannerMessage = banner
+            statusBannerMessage = banner,
+            postureReport = posture,
+            baselineDrift = drift
         )
     }.stateIn(
         scope = viewModelScope,
@@ -196,6 +236,49 @@ class ShieldRadarViewModel(application: Application) : AndroidViewModel(applicat
     fun clearBanner() {
         _statusBanner.value = null
     }
+
+    fun showMessage(msg: String) {
+        _statusBanner.value = msg
+    }
+
+    fun sampleTelemetryOnce() {
+        viewModelScope.launch {
+            val gw = _networkSnapshot.value.gatewayIp
+            val prev = _telemetry.value?.samples ?: emptyList()
+            _telemetry.value = container.wifiTelemetryTracker.sampleOnce(gw, prev)
+        }
+    }
+
+    fun lockTrustedBaseline() {
+        viewModelScope.launch {
+            val devices = uiState.value.devices
+            val hash = SecurityAuditEngine.computeTrustedBaselineHash(devices)
+            val snapshot = SecurityAuditEngine.serializeBaselineSnapshot(devices)
+            container.settingsRepository.setTrustedBaseline(hash, snapshot, System.currentTimeMillis())
+            _statusBanner.value = "Locked SHA-256 trusted baseline (${hash.take(10)}…)."
+        }
+    }
+
+    fun clearTrustedBaseline() {
+        viewModelScope.launch {
+            container.settingsRepository.clearTrustedBaseline()
+            _statusBanner.value = "Trusted baseline unlocked."
+        }
+    }
+
+    fun buildAuditJson(): String {
+        val state = uiState.value
+        return SecurityReportExporter.buildJsonReport(
+            generatedAtMs = System.currentTimeMillis(),
+            network = state.network,
+            posture = state.postureReport,
+            drift = state.baselineDrift,
+            devices = state.devices,
+            sessions = state.scanSessions
+        )
+    }
+
+    fun buildAuditCsv(): String = SecurityReportExporter.buildCsvReport(uiState.value.devices)
 
     fun setScanAuthorized(authorized: Boolean) {
         viewModelScope.launch {

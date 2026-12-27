@@ -1,0 +1,6 @@
+{
+  "name": "Shield Radar",
+  "description": "Local-only Android network security and Wi-Fi device monitoring dashboard for authorized home networks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

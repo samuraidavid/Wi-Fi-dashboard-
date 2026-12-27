@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Shield Radar</string>
+    <string name="radar_topology_label">Network Topology — Not Physical Location</string>
+    <string name="router_unsupported_notice">Automatic router integration is not supported or has not been verified. Please import the DHCP client list.</string>
+    <string name="wifi_rtt_unavailable_notice">Precise Wi-Fi RTT positioning is unavailable on the current hardware.</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_scanner">Scanner</string>
+    <string name="nav_radar">Radar</string>
+    <string name="nav_devices">Devices</string>
+    <string name="nav_alerts">Alerts</string>
+
+    <!-- Notification channels -->
+    <string name="channel_alerts_name">Security Alerts</string>
+    <string name="channel_alerts_desc">Alerts for newly discovered unknown devices on your authorized Wi-Fi network.</string>
+    <string name="channel_monitoring_name">Active Monitoring</string>
+    <string name="channel_monitoring_desc">Ongoing status for local network monitoring when enabled by the user.</string>
+    <string name="channel_status_name">Network &amp; Scan Status</string>
+    <string name="channel_status_desc">Notices for Wi-Fi disconnection, scan failures, and missing permissions.</string>
+    <string name="action_stop_monitoring">Stop</string>
+</resources>
